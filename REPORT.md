@@ -1,6 +1,6 @@
 # Restaurant Assistant BOT - Data Engineering Pipeline (Phase 01)
 
-**Name:** Muhammad Hamza Ali  |  **Course:** Agentic AI, SMIT  |  **Repo:** https://github.com/<your-username>/<repo>
+**Name:** Muhammad Hamza Ali  |  **Course:** Agentic AI, SMIT  |  **Repo:** https://github.com/HamzaAli2002/restaurant-assistant-bot
 
 ## 1. Objective
 Restaurant (Urban Tandoor & Grill) ka Excel data ingest karna, structure aur document embeddings ke saath store karna, aur aisi pipeline banana jo future data injections/updates ke liye smooth ho. Is par ek chhota RAG assistant bana kar pipeline ko end-to-end verify kiya gaya.

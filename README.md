@@ -44,8 +44,7 @@ restaurant-bot/
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/<your-username>/<repo>.git
-cd <repo>
+git clone https://github.com/HamzaAli2002/restaurant-assistant-bot
 python -m venv venv
 
 # Windows
