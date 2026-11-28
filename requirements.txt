@@ -1,0 +1,11 @@
+pandas
+openpyxl
+numpy
+python-dotenv
+pymongo>=4.7
+dnspython
+fastapi
+uvicorn[standard]
+pydantic
+google-genai
+requests

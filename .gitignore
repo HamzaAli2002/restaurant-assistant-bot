@@ -1,0 +1,22 @@
+# Secrets - KABHI commit nahi karna
+.env
+.env.*
+!.env.example
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Generated / temp
+*.log
+data/json/test.json
