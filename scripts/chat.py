@@ -1,7 +1,8 @@
 """
 Terminal chat client (FastAPI server pehle chalao).
 Run:  python scripts/chat.py
-Commands: /sources (sources on/off) | /clear (history saaf) | exit
+Commands: /new (nayi session) | /clear (is session ki history saaf) | /debug (intent/tool/state dikhao)
+          /sources (retrieved chunks dikhao) | exit
 """
 import sys
 import uuid
@@ -9,19 +10,20 @@ import uuid
 import requests
 
 API = "http://127.0.0.1:8000"
-sid = str(uuid.uuid4())
-show_sources = False
+show_sources = show_debug = False
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 try:
     h = requests.get(f"{API}/health", timeout=10).json()
-    print(f"Connected | {h['docs']} docs | model: {h['chat_model']}")
+    print(f"Connected | {h['docs']} docs | model: {h['chat_model']} | bot: {h.get('bot', '')}")
 except Exception:
     sys.exit("Server nahi chal raha. Pehle: uvicorn app.main:app --reload")
 
-print("Urban Tandoor Assistant - sawal poochho ('exit' likh kar band karo)\n")
+uid = "".join(c for c in input("Apna naam likho: ").strip().lower() if c.isalnum() or c in "_-")[:32] or "guest"
+sid = "default"
+print(f"Hi {uid}! Sawal poochho ('exit' = band, /new = nayi chat). Tumhari chat sirf tumhari hai.\n")
 
 while True:
     try:
@@ -36,20 +38,30 @@ while True:
         show_sources = not show_sources
         print(f"[sources {'ON' if show_sources else 'OFF'}]\n")
         continue
+    if q == "/debug":
+        show_debug = not show_debug
+        print(f"[debug {'ON' if show_debug else 'OFF'}]\n")
+        continue
+    if q == "/new":
+        sid = uuid.uuid4().hex[:8]
+        print(f"[nayi session: {sid}]\n")
+        continue
     if q == "/clear":
-        requests.post(f"{API}/reset", params={"session_id": sid})
+        requests.post(f"{API}/reset", params={"user_id": uid, "session_id": sid})
         print("[history cleared]\n")
         continue
 
     try:
-        r = requests.post(f"{API}/ask", json={"question": q, "session_id": sid}, timeout=120)
+        r = requests.post(f"{API}/ask", json={"question": q, "user_id": uid, "session_id": sid}, timeout=120)
         if r.status_code != 200:
             print(f"[error {r.status_code}] {r.json().get('detail', r.text)}\n")
             continue
-        data = r.json()
-        print(f"\nBot: {data['answer']}\n")
-        if show_sources:
-            for s in data["sources"]:
+        d = r.json()
+        print(f"\nBot: {d['answer']}\n")
+        if show_debug:
+            print(f"   [intent={d['intent']} tool={d['tool']} session={sid}]\n   [state={d['state']}]\n")
+        if show_sources and d["sources"]:
+            for s in d["sources"]:
                 print(f"   - {s['id']} ({s['title']}) score={s['score']}")
             print()
     except requests.exceptions.RequestException as e:
