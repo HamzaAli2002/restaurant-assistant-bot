@@ -107,8 +107,14 @@ def build_chunks(S, notes):
         if recipes.get(mid):
             t.append("Ingredients per portion: " + ", ".join(
                 f"{r['Ingredient_Name']} {n(r['Qty_Per_Portion'])} {ing_unit.get(r['Ingredient_ID'], '')}".strip() for r in recipes[mid]))
+        hint = m["Dietary_Hint"] or ""
+        diet = "non_veg" if hint.startswith("Non") else "ovo_veg" if hint.startswith("Ovo") else "veg_candidate"
+        allergens = [] if (m["Allergen_Hint"] or "Not verified") == "Not verified" else [a.strip().lower() for a in m["Allergen_Hint"].split(",")]
         out.append(doc(f"menu_item:{mid}", "menu_item", m["Item_Name"], "\n".join(t),
-                       menu_id=mid, category=m["Category"], price_pkr=m["Base_Price_PKR"]))
+                       menu_id=mid, category=m["Category"], price_pkr=m["Base_Price_PKR"],
+                       item_type=m["Item_Type"], status=m["Catalog_Status"], dietary=diet, allergens=allergens,
+                       allergen_verified=m["Allergen_Verified"], prep_time_min=m["Prep_Time_Min"],
+                       orderable_branches=[b["Branch_Name"] for b in branch_menu.get(mid, []) if b["Enabled_For_Order"] == "Yes"]))
 
     # --- categories (ek chunk)
     if g("Categories"):
@@ -210,6 +216,7 @@ def main():
     chunks = build_chunks(sheets, notes)
     for c in chunks:
         c["content_hash"] = hashlib.sha256((c["title"] + c["text"]).encode()).hexdigest()
+        c["meta_hash"] = hashlib.sha256(json.dumps(c["metadata"], sort_keys=True, default=str).encode()).hexdigest()
 
     counts = defaultdict(int)
     for c in chunks:
@@ -231,9 +238,15 @@ def main():
         col.delete_many({})
         print("Collection reset.")
 
-    existing = {d["_id"]: d["content_hash"] for d in col.find({}, {"content_hash": 1})}
-    todo = [c for c in chunks if existing.get(c["_id"]) != c["content_hash"]]
-    print(f"Naye/changed: {len(todo)} | unchanged (skip): {len(chunks) - len(todo)}")
+    existing = {d["_id"]: d for d in col.find({}, {"content_hash": 1, "meta_hash": 1})}
+    todo = [c for c in chunks if existing.get(c["_id"], {}).get("content_hash") != c["content_hash"]]
+    todo_ids = {c["_id"] for c in todo}
+    # text same, sirf metadata badla -> re-embed ke baghair metadata update (cheap)
+    meta_only = [c for c in chunks if c["_id"] not in todo_ids and existing[c["_id"]].get("meta_hash") != c["meta_hash"]]
+    if meta_only:
+        col.bulk_write([UpdateOne({"_id": c["_id"]}, {"$set": {"metadata": c["metadata"], "meta_hash": c["meta_hash"]}}) for c in meta_only])
+        print(f"Metadata-only updates (no embedding): {len(meta_only)}")
+    print(f"Naye/changed: {len(todo)} | unchanged (skip): {len(chunks) - len(todo) - len(meta_only)}")
 
     for i in range(0, len(todo), BATCH):
         batch = todo[i:i + BATCH]
