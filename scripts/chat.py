@@ -59,9 +59,9 @@ while True:
         d = r.json()
         print(f"\nBot: {d['answer']}\n")
         if show_debug:
-            print(f"   [intent={d['intent']} tool={d['tool']} session={sid}]\n   [state={d['state']}]\n")
-        if show_sources and d["sources"]:
-            for s in d["sources"]:
+            print(f"   [intent={d.get('intent')} tool={d.get('tool')} session={sid}]\n   [state={d.get('state')}]\n")
+        if show_sources and d.get("sources"):
+            for s in d.get("sources", []):
                 print(f"   - {s['id']} ({s['title']}) score={s['score']}")
             print()
     except requests.exceptions.RequestException as e:
