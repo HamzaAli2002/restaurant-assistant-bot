@@ -3,7 +3,8 @@ Needs: pip install httpx"""
 import os, sys, json, types as pytypes
 os.environ.update(GEMINI_API_KEY="x", MONGO_URI="mongodb://localhost:1/?serverSelectionTimeoutMS=100", MONGO_DB="t")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # project root
-from app import main
+from app import config, main
+from app.services import llm, recommend
 from fastapi.testclient import TestClient
 
 # ---- fakes
@@ -15,8 +16,8 @@ class FakeConv:
         p = upd["$push"]["messages"]; d["messages"] = (d["messages"] + p["$each"])[p["$slice"]:]
         d.update(upd["$set"])
     def delete_one(self, f): store.pop(f["_id"], None)
-main.conv = FakeConv()
-main.orders = pytypes.SimpleNamespace(get_draft=lambda u, s: None)  # order backend: test_orders_mock.py
+config.conv = FakeConv()
+config.orders = pytypes.SimpleNamespace(get_draft=lambda u, s: None)  # order backend: test_orders_mock.py
 
 DOCS = [
  {"_id": "menu_item:1", "title": "Daal Makhani", "text": "Daal Makhani 490", "score": .9, "metadata": {"status": "Active", "orderable_branches": ["PECHS", "Gulshan-e-Iqbal"], "dietary": "veg_candidate", "category": "Pakistani", "item_type": "Food", "price_pkr": 490, "allergens": ["milk"], "prep_time_min": 20}},
@@ -27,11 +28,11 @@ DOCS = [
 class FakeCol:
     def aggregate(self, p): return list(DOCS)
     def count_documents(self, f): return 218
-main.col = FakeCol()
-main.embed_query = lambda t: [0.0] * 768
+config.col = FakeCol()
+llm.embed_query = lambda t: [0.0] * 768
 
 # ---- unit: filter_candidates
-f = main.filter_candidates
+f = recommend.filter_candidates
 assert [x["name"] for x in f(DOCS, {"dietary": "veg"})] == ["Daal Makhani"], "veg: draft+beverage excluded"
 assert [x["name"] for x in f(DOCS, {"dietary": "non_veg", "branch": "PECHS"})] == ["Chicken Karahi"]
 assert f(DOCS, {"branch": "Gulshan-e-Iqbal", "dietary": "non_veg"}) == []
@@ -50,7 +51,7 @@ def gen_content(model, contents, config=None):
         q = contents.rsplit("Customer:", 1)[1].split("\n")[0].strip()
         return R(json.dumps(script[q]))
     return R("ANSWER:" + contents[-1].parts[0].text)
-main.gen = pytypes.SimpleNamespace(models=pytypes.SimpleNamespace(generate_content=gen_content))
+config.gen = pytypes.SimpleNamespace(models=pytypes.SimpleNamespace(generate_content=gen_content))
 
 c = TestClient(main.app)
 def ask(q, u="ali", s="default"): return c.post("/ask", json={"question": q, "user_id": u, "session_id": s})

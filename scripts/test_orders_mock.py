@@ -3,7 +3,8 @@ import json, os, sys, types as T
 os.environ.update(GEMINI_API_KEY="x", MONGO_URI="mongodb://localhost:1/?serverSelectionTimeoutMS=100", MONGO_DB="t")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from fastapi.testclient import TestClient
-from app import main, orders as O
+from app import config, main, orders as O
+from app.services import llm, rag
 
 
 class Col:  # chhota in-memory MongoDB
@@ -42,8 +43,8 @@ for d in [item("M1", "Chicken Biryani", 420, aliases=["chikkan biryani"]), item(
           item("M8", "Anda Paratha", 250, window="06:00\u201312:00 (demo)")]:
     docs.insert_one(d)
 docs.insert_one({"_id": "info:policy", "metadata": {"delivery_areas": {"PECHS": ["pechs", "tariq road"], "Gulshan-e-Iqbal": ["gulshan", "johar"]}}})
-main.orders = O.OrderSystem(db, docs); main.col = docs; main.conv = db["conversations"]; main.embed_query = lambda t: [0.0] * 768
-orders = main.orders
+config.orders = O.OrderSystem(db, docs); config.col = docs; config.conv = db["conversations"]; llm.embed_query = lambda t: [0.0] * 768
+orders = config.orders
 
 SC = {}  # customer message -> {"u": understand json, "p": plan actions}
 class R:
@@ -56,7 +57,7 @@ def gen(model, contents, config=None):
         return R(json.dumps({"intent": s["i"], "language": s.get("lang", "english"), "standalone_query": q, "entities": s.get("e", {})}))
     if isinstance(contents, str): return R("x")
     return R("LEAD")
-main.gen = T.SimpleNamespace(models=T.SimpleNamespace(generate_content=gen))
+config.gen = T.SimpleNamespace(models=T.SimpleNamespace(generate_content=gen))
 c = TestClient(main.app)
 
 def say(q, i, p=None, e=None, user="ali", sid="s1", lang="english"):
@@ -161,7 +162,7 @@ assert cp["category"] == "food_quality" and cp["order_id"] and cp["status"] == "
 print("9 complaint logged + linked to latest order OK")
 
 # ---- 10. payment / restaurant info stay information-only (RAG path); order intent no longer canned
-main.vsearch = lambda q, k, doc_type=None, candidates=150: [{"_id": "info:INF011", "title": "Payment", "text": "COD", "score": .9}]
+rag.vsearch = lambda q, k, doc_type=None, candidates=150: [{"_id": "info:INF011", "title": "Payment", "text": "COD", "score": .9}]
 assert say("how can i pay", "payment", user="bob", sid="b2") == "LEAD"
 print("10 info intents OK")
 print("\nALL PHASE 03 TESTS PASSED")
