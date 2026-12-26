@@ -1,7 +1,7 @@
 """
 Terminal chat client (FastAPI server pehle chalao).
 Run:  python scripts/chat.py
-Commands: /new (nayi session) | /clear (is session ki history saaf) | /debug (intent/tool/state dikhao)
+Commands: /order (is session ka order dikhao) | /new (nayi session) | /clear (is session ki history saaf) | /debug (intent/tool/state dikhao)
           /sources (retrieved chunks dikhao) | exit
 """
 import sys
@@ -41,6 +41,15 @@ while True:
     if q == "/debug":
         show_debug = not show_debug
         print(f"[debug {'ON' if show_debug else 'OFF'}]\n")
+        continue
+    if q == "/order":
+        try:
+            for o in requests.get(f"{API}/orders", params={"user_id": uid, "session_id": sid}, timeout=30).json():
+                items = ", ".join(f"{i['qty']} x {i['name']}" for i in o["items"]) or "(no items)"
+                print(f"   {o['order_id']} | {o['status']} | {o['type']} | {o['branch']} | {items} | PKR {o['totals']['total']}")
+            print()
+        except Exception as e:
+            print(f"[error] {e}\n")
         continue
     if q == "/new":
         sid = uuid.uuid4().hex[:8]
