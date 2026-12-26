@@ -9,5 +9,4 @@ uvicorn[standard]
 pydantic
 google-genai
 requests
-
 httpx

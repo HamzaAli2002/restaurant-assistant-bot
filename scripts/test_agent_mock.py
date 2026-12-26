@@ -16,6 +16,7 @@ class FakeConv:
         d.update(upd["$set"])
     def delete_one(self, f): store.pop(f["_id"], None)
 main.conv = FakeConv()
+main.orders = pytypes.SimpleNamespace(get_draft=lambda u, s: None)  # order backend: test_orders_mock.py
 
 DOCS = [
  {"_id": "menu_item:1", "title": "Daal Makhani", "text": "Daal Makhani 490", "score": .9, "metadata": {"status": "Active", "orderable_branches": ["PECHS", "Gulshan-e-Iqbal"], "dietary": "veg_candidate", "category": "Pakistani", "item_type": "Food", "price_pkr": 490, "allergens": ["milk"], "prep_time_min": 20}},
@@ -74,8 +75,6 @@ r = ask("veg dish for 2 under 1000", "bob").json(); assert r["tool"] == "recomme
 print("recommendation tool OK")
 
 # canned routes + allergen line
-script["can i order biryani"] = {"intent": "order_request", "language": "roman_urdu", "standalone_query": "x", "entities": {}}
-assert "order ya payment nahi" in ask("can i order biryani", "bob").json()["answer"]
 script["who won the cricket match"] = {"intent": "off_topic", "language": "english", "standalone_query": "x", "entities": {}}
 assert "only help with Urban Tandoor" in ask("who won the cricket match", "bob").json()["answer"]
 script["nut free options?"] = {"intent": "dietary_allergen", "language": "english", "standalone_query": "nut free", "entities": {"allergens_avoid": ["nuts"]}}
