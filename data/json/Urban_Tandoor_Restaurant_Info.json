@@ -1,0 +1,148 @@
+{
+    "Restaurant_Info": [
+        {
+            "Info_ID": "INF001",
+            "Category": "Contact",
+            "Title": "Phone",
+            "Branch": "PECHS",
+            "Value": "+92 21 3555 0101 (demo number)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF002",
+            "Category": "Contact",
+            "Title": "Phone",
+            "Branch": "Gulshan-e-Iqbal",
+            "Value": "+92 21 3555 0102 (demo number)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF003",
+            "Category": "Contact",
+            "Title": "Email",
+            "Branch": "All",
+            "Value": "hello@urbantandoor.example (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF004",
+            "Category": "Contact",
+            "Title": "WhatsApp",
+            "Branch": "All",
+            "Value": "+92 300 1234567 (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF005",
+            "Category": "Delivery",
+            "Title": "Delivery areas",
+            "Branch": "PECHS",
+            "Value": "PECHS Block 2 and Block 6, Tariq Road, Bahadurabad, Nursery, Shahrah-e-Faisal (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF006",
+            "Category": "Delivery",
+            "Title": "Delivery areas",
+            "Branch": "Gulshan-e-Iqbal",
+            "Value": "Gulshan-e-Iqbal (Blocks 1-13), Gulistan-e-Jauhar, Johar Mor, University Road, Scheme 33 (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF007",
+            "Category": "Delivery",
+            "Title": "Delivery fee",
+            "Branch": "All",
+            "Value": "PKR 150 per order. Free delivery on orders of PKR 2,500 or more (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF008",
+            "Category": "Delivery",
+            "Title": "Minimum delivery order",
+            "Branch": "All",
+            "Value": "PKR 800 (demo value)",
+            "Supersedes": "Minimum delivery order"
+        },
+        {
+            "Info_ID": "INF009",
+            "Category": "Delivery",
+            "Title": "Estimated delivery time",
+            "Branch": "All",
+            "Value": "About 40-50 minutes (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF010",
+            "Category": "Pricing",
+            "Title": "Tax",
+            "Branch": "All",
+            "Value": "Menu prices include tax; nothing extra is added at checkout (demo)",
+            "Supersedes": "Tax treatment"
+        },
+        {
+            "Info_ID": "INF011",
+            "Category": "Payment",
+            "Title": "Payment methods",
+            "Branch": "All",
+            "Value": "Delivery orders: cash on delivery. Dining and takeaway: pay at the counter (cash or card). (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF012",
+            "Category": "Takeaway",
+            "Title": "Takeaway",
+            "Branch": "All",
+            "Value": "Usually ready in 25-35 minutes. Pick up from the branch counter. Pre-orders are supported. (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF013",
+            "Category": "Dining",
+            "Title": "Dining and tables",
+            "Branch": "All",
+            "Value": "Walk-ins welcome. We can note a party of up to 12 people; tables are held for 15 minutes after the stated arrival time. (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF014",
+            "Category": "Facilities",
+            "Title": "Facilities",
+            "Branch": "All",
+            "Value": "Family seating, parking and free Wi-Fi (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF015",
+            "Category": "Food policy",
+            "Title": "Halal",
+            "Branch": "All",
+            "Value": "All meat served is halal (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF016",
+            "Category": "Support",
+            "Title": "Complaints",
+            "Branch": "All",
+            "Value": "Every complaint gets a reference number and a manager responds within 24 hours (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF017",
+            "Category": "Support",
+            "Title": "Order cancellation",
+            "Branch": "All",
+            "Value": "An order can be cancelled until the kitchen starts preparing it (demo)",
+            "Supersedes": null
+        },
+        {
+            "Info_ID": "INF018",
+            "Category": "Policy Config",
+            "Title": "Order policy",
+            "Branch": "All",
+            "Value": "{\"delivery_fee_pkr\": 150, \"free_delivery_above_pkr\": 2500, \"min_delivery_order_pkr\": 800, \"max_party_size\": 12, \"delivery_eta\": \"40-50 minutes\", \"takeaway_eta\": \"25-35 minutes\", \"delivery_areas\": {\"PECHS\": [\"pechs\", \"tariq road\", \"bahadurabad\", \"nursery\", \"shahrah-e-faisal\", \"shahrah e faisal\"], \"Gulshan-e-Iqbal\": [\"gulshan\", \"gulistan-e-jauhar\", \"gulistan e jauhar\", \"johar\", \"university road\", \"scheme 33\"]}}",
+            "Supersedes": null
+        }
+    ]
+}

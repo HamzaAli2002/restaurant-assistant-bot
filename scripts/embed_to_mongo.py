@@ -114,7 +114,13 @@ def build_chunks(S, notes):
                        menu_id=mid, category=m["Category"], price_pkr=m["Base_Price_PKR"],
                        item_type=m["Item_Type"], status=m["Catalog_Status"], dietary=diet, allergens=allergens,
                        allergen_verified=m["Allergen_Verified"], prep_time_min=m["Prep_Time_Min"],
-                       orderable_branches=[b["Branch_Name"] for b in branch_menu.get(mid, []) if b["Enabled_For_Order"] == "Yes"]))
+                       orderable_branches=[b["Branch_Name"] for b in branch_menu.get(mid, []) if b["Enabled_For_Order"] == "Yes"],
+                       service_window=m["Service_Window"],
+                       aliases=sorted({a["Customer_Phrase"].lower() for a in aliases.get(mid, [])}),
+                       variants=[{"name": v["Variant_Name"], "price": v["Price_PKR"], "approved": v["Approved_For_Orders"] == "Yes"}
+                                 for v in variants.get(mid, [])],
+                       max_portions={b["Branch_Name"]: b["Snapshot_Max_Portions"] for b in branch_menu.get(mid, [])
+                                     if b.get("Snapshot_Max_Portions") is not None}))
 
     # --- categories (ek chunk)
     if g("Categories"):
@@ -132,7 +138,10 @@ def build_chunks(S, notes):
         out.append(doc(f"deal:{d['Deal_ID']}", "deal", d["Deal_Name"], t, deal_id=d["Deal_ID"]))
 
     # --- rules + allergens
+    superseded = {r["Supersedes"] for r in g("Restaurant_Info") if r.get("Supersedes")}
     for r in g("Service_Rules"):
+        if r["Rule_Name"] in superseded:  # Restaurant_Info m naya (demo) value hai
+            continue
         out.append(doc(f"rule:{r['Rule_ID']}", "rule", r["Rule_Name"],
                        f"Restaurant rule - {r['Rule_Name']}: {r['Value']}. Applies to: {r['Applies_To']}. "
                        f"Status: {r['Verification_Status']}. {r['Comment']}."))
@@ -172,6 +181,18 @@ def build_chunks(S, notes):
                        f"Stock movement {m['Movement_ID']} on {m['Movement_Date']}: {m['Movement_Type']} of {n(m['Qty_Signed'])} {m['Unit']} "
                        f"{names.get(m['Ingredient_ID'], m['Ingredient_ID'])} at {branch_names.get(m['Branch_ID'], m['Branch_ID'])}. "
                        f"Reference {m['Reference']}. Reason: {m['Reason']}."))
+    # --- restaurant info (contact, delivery, payment, policies) + machine-readable order policy
+    for r in g("Restaurant_Info"):
+        if r["Category"] == "Policy Config":
+            cfg = json.loads(r["Value"])
+            text = (f"Order policy: delivery fee PKR {cfg['delivery_fee_pkr']}, free delivery from PKR {cfg['free_delivery_above_pkr']}, "
+                    f"minimum delivery order PKR {cfg['min_delivery_order_pkr']}, estimated delivery {cfg['delivery_eta']}, "
+                    f"takeaway ready in {cfg['takeaway_eta']}, party size up to {cfg['max_party_size']}.")
+            out.append(doc("info:policy", "policy", r["Title"], text, **cfg))
+            continue
+        scope = "" if r["Branch"] == "All" else f" ({r['Branch']})"
+        out.append(doc(f"info:{r['Info_ID']}", "info", f"{r['Title']}{scope}",
+                       f"Restaurant info - {r['Category']} - {r['Title']}{scope}: {r['Value']}", category=r["Category"]))
     return out
 
 
