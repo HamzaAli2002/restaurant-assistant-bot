@@ -77,3 +77,17 @@ Ek LLM call (`understand()`) JSON deta hai: `intent`, `language`, `standalone_qu
 - `user_id` sirf naam hai, authentication nahi.
 - Rate limit RAM m hai (restart pe reset, multi-server pe shared nahi).
 - Veg filter `veg_candidate` pe hai ("verify recipe"), yani 100% vegetarian guarantee nahi.
+
+---
+
+# Phase 03 changes (ordering)
+
+| Change | Why | How |
+|---|---|---|
+| Rule 5 "NO ACTIONS" -> "ORDERS only through the order system" | Bot ab order le sakta hai, lekin LLM ka "done" kehna kafi nahi | Prompt + code: confirmation text code ke template se aata hai, LLM se nahi |
+| LLM sirf *actions propose* karta hai (JSON), validation/prices/totals code karta hai | LLM numbers aur rules mein ghalti kar sakta hai | `plan_actions()` -> `OrderSystem.apply()` |
+| Order summary code se append hoti hai, LLM ko items/totals likhne se mana hai | Exact prices | `summary_text()` |
+| Confirm guard: summary dikhne ke *agle* turn m hi confirm, aur beech m koi change nahi | Customer ne dekhe baghair order na jaye | `confirm_ready` flag |
+| `ACTIVE ORDER` context intent classifier ko diya jata hai | "gulshan", "0300..." jaise chhote jawab order_request pehchane jayein | `understand(..., order_ctx)` |
+| Naye intents: order_status, complaint, restaurant_info | Status/complaint/info alag flows | routing in `ask()` |
+| Complaint reply: refund/compensation ka wada mana | Business commitment bot nahi karta | `complaint_turn()` instruction |

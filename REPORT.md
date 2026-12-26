@@ -1,72 +1,112 @@
-# Restaurant Assistant BOT - Data Engineering Pipeline (Phase 01)
+# Restaurant Assistant Bot: Project Report (Phases 01 to 03)
 
 **Name:** Muhammad Hamza Ali  |  **Course:** Agentic AI, SMIT  |  **Repo:** https://github.com/HamzaAli2002/restaurant-assistant-bot
 
-## 1. Objective
-Restaurant (Urban Tandoor & Grill) ka Excel data ingest karna, structure aur document embeddings ke saath store karna, aur aisi pipeline banana jo future data injections/updates ke liye smooth ho. Is par ek chhota RAG assistant bana kar pipeline ko end-to-end verify kiya gaya.
+## 1. Goal
+
+Take a restaurant's Excel data (Urban Tandoor & Grill, two branches in Karachi), turn it into searchable embeddings in MongoDB, and build an assistant on top that can answer questions, recommend food, take orders, track them, and handle complaints. The data pipeline had to be re-runnable so future data updates stay cheap and safe.
+
+| Phase | Focus |
+|---|---|
+| 01 | Data pipeline (Excel → JSON → embeddings → MongoDB) and a basic RAG chat |
+| 02 | Agent behaviour: persona, intent understanding, memory, recommendations, guardrails |
+| 03 | Ordering: delivery / dining / takeaway, kitchen, order status, complaints, restaurant info |
 
 ## 2. Architecture
+
 ```
 Excel -> JSON -> text chunks -> Gemini embeddings -> MongoDB Atlas (Vector Search)
-Question -> embed -> $vectorSearch (top 12) -> Gemini LLM -> answer   (FastAPI + terminal client)
+
+message -> guardrails -> understand (intent, entities, rewrite)
+        -> RAG | recommendation tool | order system | order status | complaint | fixed replies
+        -> persona reply -> save history + state
 ```
-| Layer | Choice | Reason |
+
+| Layer | Choice | Why |
 |---|---|---|
-| Database | MongoDB Atlas (M0) | Instructor ne MongoDB bola; JSON documents natural fit; built-in Vector Search |
-| Embeddings | `gemini-embedding-001`, 768 dims | Free tier, multilingual (Roman Urdu queries), chhota vector size |
-| LLM | Gemini flash-lite (configurable via `.env`) | Free tier, fast |
-| API | FastAPI | Assignment ke mutabiq |
+| Database | MongoDB Atlas (M0) | JSON-shaped documents, built-in vector search, free tier |
+| Embeddings | `gemini-embedding-001`, 768 dims | Free tier, handles Roman Urdu queries, small vectors |
+| LLM | Gemini flash-lite (set in `.env`) | Free tier, fast, easy to swap when models are retired |
+| API | FastAPI | Simple, typed, automatic docs |
 
-## 3. Dataset
-Do Excel workbooks: **Menu Catalog** (13 data sheets + dashboard) aur **Two-Branch Inventory** (branches, suppliers, ingredients, branch stock, recipes, menu availability, stock movements). Key facts: 118 menu items, 60 ingredients, 6 deals, 2 branches. Inventory/recipe data sirf pehle 32 menu items ko cover karta hai.
+## 3. Phase 01: Data pipeline
 
-## 4. Implementation
-**Step 1 - Excel -> JSON (`excel_to_json.py`).** Multi-sheet workbook ko `{sheet: [rows]}` JSON m badalta hai. Original script ko improve kiya: input/output folders, khali rows/columns aur `Unnamed` junk columns ki safai, `Dashboard` sheet skip, NaN -> null.
+- **Excel to JSON.** Improved the starter script: input/output folders, removal of empty rows and `Unnamed` columns, skipping the dashboard sheet, NaN to `null`.
+- **Chunking.** Instead of embedding raw rows, related sheets are joined into readable chunks. A menu item chunk contains its details, sizes, add-ons, customer aliases, branch price and stock, and recipe. This keeps everything needed to answer one question in one place.
+- **Embeddings and storage.** 768-dimension normalised vectors with cosine similarity, stored with a vector index. Documents use the `RETRIEVAL_DOCUMENT` task type and queries use `RETRIEVAL_QUERY`.
+- **Incremental updates.** Each chunk has a content hash. A re-run embeds only changed chunks and deletes chunks whose source rows disappeared. Later, a second metadata hash let metadata-only changes update without re-embedding.
 
-**Step 2 - Chunking + embeddings (`embed_to_mongo.py`).**
-- Har row alag embed karne ki bajaye related sheets **join** karke ek readable chunk banaya (menu item = details + variants + add-ons + aliases + branch price/stock + recipe). Isse ek sawal ke liye zaroori info ek hi chunk m milti hai.
-- 218 chunks (menu_item 118, ingredient 60, rule 7, allergen 8, deal 6, supplier 7, branch 2, stock_movement 8, category 1, overview 1).
-- Embeddings normalized (768-dim), cosine similarity. Documents ke liye `RETRIEVAL_DOCUMENT`, queries ke liye `RETRIEVAL_QUERY`.
-- MongoDB m `documents` collection + Atlas Vector Search index (`vector_index`, filter field `doc_type`).
+Result: 218 chunks at the end of Phase 01, 234 after Phase 03 (restaurant info added).
 
-**Step 3 - RAG API (`app/main.py`, `chat.py`).** `/ask` endpoint: query embed -> top-12 retrieval -> LLM jo sirf context se jawab deta hai. Session history aur follow-up query rewriting. Terminal client `chat.py`.
+## 4. Phase 02: Agent behaviour
 
-## 5. Future updates / idempotency
-Har chunk ka SHA-256 hash save hota hai. Dobara run pe sirf changed chunks re-embed hote hain, deleted rows hat jati hain, index dobara nahi banta. **Test:** ek item ki price badli -> `Naye/changed: 1 | unchanged: 217`, chat m nayi price aayi.
+- **Persona.** "Zoya", a warm Karachi host: short answers, mirrors the customer's language, one emoji at most.
+- **Intent understanding.** One LLM call returns the intent, language, a standalone rewrite of the question, and entities (item, branch, budget, party size, dietary need, allergens). The rewrite fixes follow-ups like "aur uska prep time?".
+- **Memory.** Chat history per `user_id` and `session_id` in MongoDB, plus a small saved state (last item, branch, budget, dietary preference). Several users can chat at once without mixing contexts.
+- **Recommendation tool.** `recommend_items` ranks with vector search, then filters on metadata: orderable now, branch, veg or non-veg, budget per person, allergens to avoid.
+- **Guardrails in code.** Input validation and rate limiting, a prompt-injection filter, fixed replies for off-topic and attack messages, and an allergen safety note added by code. A separate document (`docs/SYSTEM_PROMPT.md`) analyses each prompt rule: why it exists, when it applies, how it is enforced, and where it is weak.
+
+## 5. Phase 03: Ordering
+
+**Design idea:** the LLM proposes actions, the code does the work. The planner returns JSON actions (`add_item`, `set_details`, `confirm_order`, and so on). `OrderSystem` validates and applies them, and builds every summary, total and confirmation message itself.
+
+| Flow | Required details | Payment |
+|---|---|---|
+| Delivery | branch, name, phone, address (must be in a delivery area) | cash on delivery |
+| Dining | branch, name, people (max 12), arrival time | pay at counter |
+| Takeaway | branch, name, phone, pickup time | pay at counter |
+
+- **Session ↔ order.** Every order stores its `session_id` and `user_id`; one active draft per session.
+- **Kitchen.** Confirming an order creates a kitchen ticket. Staff move it through `new → preparing → ready → completed` using API endpoints or the terminal kitchen screen, and the customer-facing order status follows.
+- **Order status.** Customers see only their own orders.
+- **Complaints.** Logged with a reference number and linked to the latest order. The bot apologises and promises a manager reply within 24 hours, but never promises refunds.
+- **Restaurant info.** Contact details, delivery areas, fees and policies were added as a new data sheet. These are demo values and are labelled as such.
+
+**Rules enforced in code:** confirmation only after the customer has seen the final summary (and with no change since); draft items, unapproved sizes, wrong-branch items, breakfast items outside 06:00–12:00 and quantities above the stock snapshot are rejected; phone numbers and delivery areas are validated; delivery fee and minimum order are applied; an order can be cancelled until the kitchen starts preparing it.
 
 ## 6. Testing
-| Sawal | Result |
-|---|---|
-| "Chicken biryani ki price kya hai?" | 420 PKR, dono branches (sahi) |
-| "Gulshan branch m zinger burger available hai?" | Haan, 690 PKR (sahi) |
-| "chikkan biryani m kya ingredients hain?" (spelling mistake) | Sahi ingredients mile (alias/semantic search) |
-| "PECHS m chicken boneless ka stock?" | On hand/available/reserved/wastage sahi |
-| "Kon se deals hain?" | 6 deals, draft status ke saath |
-| "Masala fries add kar do" | Order se mana kiya, item draft hai bataya |
 
-## 7. Problems aur fixes
-| Problem | Fix |
+| Test | What it covers | How |
+|---|---|---|
+| `test_agent_mock.py` | filters, continuity, user and session isolation, recommendations, routing, guardrails | fake LLM + in-memory DB |
+| `test_orders_mock.py` | takeaway, delivery and dining flows, confirm guard, validation, fees, variants, ambiguity, stock limits, session↔order mapping, privacy, kitchen workflow, cancel rules, complaints | fake LLM + in-memory DB (10 checks, all passing) |
+| `test_users.py` | three users chatting at the same time, plus a second session for one user | live, against the running server |
+
+Live checks from Phase 01 on the real stack: price lookup, branch availability, ingredients with a spelling mistake, stock figures, deals, and an incremental update (one price changed: 1 chunk re-embedded, 217 skipped).
+
+> **Add before submitting:** 3 or 4 screenshots or transcripts from your own live runs of Phase 02 and 03 (a recommendation, a full order, the kitchen screen, an order-status check, a complaint). The offline tests prove the logic; live runs prove the integration.
+
+## 7. Problems and how they were solved
+
+| Problem | Solution |
 |---|---|
-| Gemini free-tier 429 rate limit embeddings ke dauran | Batches + sleep + retry with backoff |
-| Chat timeout; retry loop asli error chhupa raha tha | Timeouts, kam retries, error logging, `diagnose.py` |
-| Model unavailable (503 / purana model band) | Chat model `.env` se configurable; `gemini-3.5-flash-lite` use kiya |
-| Bot ne order "add/finalize" karne ka jhoota daawa kiya | System prompt m clear rule: sirf information |
-| Follow-up ("aur uski price?") ghalat item pe gaya | LLM se follow-up ko standalone query banwaya |
-| List sawal (vegetarian, deals) adhoore | top-k 8 -> 12 aur list-completeness instruction |
-| Price badalne pe purani price dikhi | Wajah: price 3 sheets m hai; teeno update karni hongi (data consistency issue) |
+| Gemini free-tier rate limits (429) during embedding | Batches, short sleeps, retry with back-off |
+| Chat timeouts hiding the real error | Request timeouts, fewer retries, error logging, a `diagnose.py` health script |
+| Chat model unavailable or retired (503, 404) | Model name moved to `.env`; switched to a current flash-lite model |
+| Bot claimed to "finalize" an order it could not place | First a prompt rule, then real ordering with code-built confirmations |
+| Follow-ups ("aur uski price?") answered about the wrong item | LLM rewrite of the question, plus a second search using the previous question |
+| List questions (vegetarian items, deals) came back incomplete | More retrieved chunks (8 → 12) and a "list every match" instruction |
+| Changing a price still showed the old one | The price lives in three sheets; all must change together |
+| Short answers mid-order ("gulshan", "yes") misclassified | The active order is passed to the intent classifier |
+| Chicken Karahi Full could not be ordered | Data marks it not approved; the bot offers only Half |
+| Contradicting rules ("minimum delivery: not configured") | New info sheet supersedes those rows during chunking |
 
 ## 8. Limitations
-- Top-k retrieval: bohot broad sawal m kuch items chhoot sakte hain.
-- Price multiple sheets m hone se inconsistency ka risk.
-- Stock demo snapshot hai; allergen info unverified; inventory sirf 32 items ke liye.
-- Bot orders/payments nahi leta.
-- Free-tier API limits.
+
+- Only 32 of 118 menu items are orderable (the rest are drafts in the source data).
+- Stock is checked, not reduced. No online payment. `user_id` is a plain name, not a login.
+- Restaurant contact, delivery areas and fees are demo values.
+- LLM-based intent and planning can be wrong occasionally; code validation prevents bad orders, but the bot may need to ask again. Order turns use three LLM calls, so they are slower.
+- Retrieval is top-k, so very broad questions may miss items.
 
 ## 9. Future work
-- Embed script m price consistency check (Base vs Variant vs Branch).
-- Hybrid search (keyword + vector) aur structured filters (category, branch, dietary).
-- Live stock integration; order-taking tools (agentic phase).
-- Automated retrieval tests.
+
+- Authentication (so customer identity is real) and a staff login for the kitchen.
+- Real stock deduction, online payment, and a web or WhatsApp front end.
+- A price-consistency check across the three price sheets during embedding.
+- Hybrid search (keyword + vector) and automated retrieval-quality tests.
+- Urdu script support and multi-item voice ordering.
 
 ## 10. Conclusion
-Pipeline Excel se MongoDB embeddings tak automated aur re-runnable hai, aur RAG assistant se verify ho chuki hai. Design incremental updates ko support karta hai.
+
+The project now covers the full path from spreadsheets to a working ordering assistant. The key design choices were to keep the data pipeline re-runnable, to let the LLM understand and propose while code validates and decides, and to keep safety rules in code rather than in the prompt.
